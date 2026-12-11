@@ -1,5 +1,9 @@
 import type { TranscriptionEntity, TranscriptionListItem } from '../../domain';
 import type { JsonValue } from '../../../shared/types';
+import type {
+  YoutubeEntry,
+  YoutubeVideoQuality,
+} from '../../infrastructure/youtube';
 
 export declare namespace UseCasePort {
   namespace GetTranscription {
@@ -89,12 +93,44 @@ export declare namespace UseCasePort {
   namespace DownloadYoutubeAudio {
     export interface Input {
       url: string;
+      /**
+       * true — сохранить в постоянную папку downloads с человекочитаемым именем
+       * и не удалять (пользователь заберёт файл с диска сам). false/undefined —
+       * обычная временная загрузка в uploads для отдачи потоком.
+       */
+      saveToFolder?: boolean;
+    }
+
+    export interface Output {
+      /** Имя файла внутри папки uploads (только для режима потоковой отдачи). */
+      filename?: string;
+      /** Человекочитаемое имя файла (заголовок видео + .mp3). */
+      originalName: string;
+      /** Абсолютный путь к сохранённому файлу (только для режима saveToFolder). */
+      savedPath?: string;
+    }
+  }
+
+  namespace ResolveYoutubeEntries {
+    export interface Input {
+      url: string;
+    }
+
+    export interface Output {
+      entries: YoutubeEntry[];
+    }
+  }
+
+  namespace DownloadYoutubeVideo {
+    export interface Input {
+      url: string;
+      quality: YoutubeVideoQuality;
     }
 
     export interface Output {
       /** Имя файла внутри папки uploads. */
       filename: string;
-      /** Человекочитаемое имя файла (заголовок видео + .mp3). */
+      /** Человекочитаемое имя файла (заголовок видео + .mp4). */
       originalName: string;
     }
   }

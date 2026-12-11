@@ -1,3 +1,12 @@
 export { CategoryPrismaRepository, TranscriptionPrismaRepository } from './prisma';
-export { YoutubeDownloaderService } from './youtube';
-export type { DownloadedYoutubeFile } from './youtube';
+export {
+  YoutubeDownloaderService,
+  UploadsCleanupService,
+  YOUTUBE_VIDEO_QUALITIES,
+} from './youtube';
+export type {
+  DownloadedYoutubeFile,
+  SavedYoutubeFile,
+  YoutubeEntry,
+  YoutubeVideoQuality,
+} from './youtube';

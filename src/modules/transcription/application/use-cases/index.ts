@@ -5,3 +5,5 @@ export { UpdateTranscriptionUseCase } from './update-transcription.use-case';
 export { DeleteTranscriptionUseCase } from './delete-transcription.use-case';
 export { TranscribeYoutubeUseCase } from './transcribe-youtube.use-case';
 export { DownloadYoutubeAudioUseCase } from './download-youtube-audio.use-case';
+export { ResolveYoutubeEntriesUseCase } from './resolve-youtube-entries.use-case';
+export { DownloadYoutubeVideoUseCase } from './download-youtube-video.use-case';

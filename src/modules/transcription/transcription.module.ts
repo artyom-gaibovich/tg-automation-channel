@@ -8,14 +8,19 @@ import {
   GeneratePromptUseCase,
   TranscribeYoutubeUseCase,
   DownloadYoutubeAudioUseCase,
+  ResolveYoutubeEntriesUseCase,
+  DownloadYoutubeVideoUseCase,
   TranscriptionRepository,
   UpdateTranscriptionUseCase,
   YoutubeJobStore,
+  YoutubeVideoJobStore,
+  YoutubeAudioJobStore,
 } from './application';
 import {
   CategoryPrismaRepository,
   TranscriptionPrismaRepository,
   YoutubeDownloaderService,
+  UploadsCleanupService,
 } from './infrastructure';
 import {
   GetTranscriptionFormatter,
@@ -32,10 +37,15 @@ const application: Provider[] = [
   DeleteTranscriptionUseCase,
   TranscribeYoutubeUseCase,
   DownloadYoutubeAudioUseCase,
+  ResolveYoutubeEntriesUseCase,
+  DownloadYoutubeVideoUseCase,
   YoutubeJobStore,
+  YoutubeVideoJobStore,
+  YoutubeAudioJobStore,
 ];
 const infrastructure: Provider[] = [
   YoutubeDownloaderService,
+  UploadsCleanupService,
   {
     provide: CategoryRepository,
     useClass: CategoryPrismaRepository,

@@ -21,12 +21,16 @@ import type { Response } from 'express';
 import {
   DeleteTranscriptionUseCase,
   DownloadYoutubeAudioUseCase,
+  ResolveYoutubeEntriesUseCase,
+  DownloadYoutubeVideoUseCase,
   GetTranscriptionUseCase,
   ListTranscriptionUseCase,
   GeneratePromptUseCase,
   TranscribeYoutubeUseCase,
   UpdateTranscriptionUseCase,
   YoutubeJobStore,
+  YoutubeVideoJobStore,
+  YoutubeAudioJobStore,
 } from '../../application';
 import { GetTranscriptionFormatter } from '../formatter';
 import { TranscriptionApiContracts } from '../api-contracts';
@@ -46,23 +50,86 @@ export class TranscriptionController {
     private readonly deleteTranscriptionUseCase: DeleteTranscriptionUseCase,
     private readonly transcribeYoutubeUseCase: TranscribeYoutubeUseCase,
     private readonly downloadYoutubeAudioUseCase: DownloadYoutubeAudioUseCase,
+    private readonly resolveYoutubeEntriesUseCase: ResolveYoutubeEntriesUseCase,
+    private readonly downloadYoutubeVideoUseCase: DownloadYoutubeVideoUseCase,
     private readonly youtubeJobStore: YoutubeJobStore,
+    private readonly youtubeVideoJobStore: YoutubeVideoJobStore,
+    private readonly youtubeAudioJobStore: YoutubeAudioJobStore,
   ) {}
 
   /**
-   * Скачивает аудио с YouTube в mp3 и отдаёт файл потоком в ответ.
-   * Файл после отправки удаляется из папки uploads.
+   * Разворачивает ссылку (одиночное видео или плейлист) в список видео и заводит
+   * на каждое фоновую задачу скачивания аудио в mp3. Сразу отвечает списком
+   * jobId — несколько задач качаются конкурентно (с лимитом). Фронт опрашивает
+   * статусы по jobId, а готовые файлы забирает отдельной ручкой.
    */
   @UsePipes(new ValidationPipe({ whitelist: true }))
   @Post('youtube/audio')
-  async downloadYoutubeAudio(
+  @HttpCode(202)
+  async startYoutubeAudioDownload(
     @Body() dto: TranscriptionApiContracts.Api.DownloadYoutubeAudio.Request.Body,
-    @Res() res: Response,
-  ): Promise<void> {
-    const { filename, originalName } = await this.downloadYoutubeAudioUseCase.execute({
+  ): Promise<TranscriptionApiContracts.Api.DownloadYoutubeAudio.Response.Data> {
+    const { entries } = await this.resolveYoutubeEntriesUseCase.execute({
       url: dto.url,
     });
 
+    if (entries.length === 0) {
+      throw new NotFoundException('По ссылке не найдено ни одного видео');
+    }
+
+    const saveToFolder = dto.saveToFolder ?? false;
+    const mode = saveToFolder ? 'save' : 'stream';
+
+    const jobs = entries.map((entry) => {
+      const job = this.youtubeAudioJobStore.create(entry.url, mode, entry.title);
+
+      // Неблокирующе: планируем загрузку (ждёт свободный слот) и сразу отвечаем.
+      void this.youtubeAudioJobStore.schedule(job.id, () =>
+        this.downloadYoutubeAudioUseCase.execute({
+          url: entry.url,
+          saveToFolder,
+        }),
+      );
+
+      return { jobId: job.id, title: entry.title };
+    });
+
+    return { jobs };
+  }
+
+  @Get('youtube/audio/:jobId')
+  @UsePipes(new ValidationPipe())
+  getYoutubeAudioJob(
+    @Param() params: TranscriptionApiContracts.Api.YoutubeAudioJobStatus.Request.Params,
+  ): TranscriptionApiContracts.Api.YoutubeAudioJobStatus.Response.Data {
+    const job = this.youtubeAudioJobStore.get(params.jobId);
+    if (!job) {
+      throw new NotFoundException('Задача не найдена');
+    }
+    return {
+      status: job.status,
+      error: job.error,
+      filename: job.originalName ?? job.title,
+      mode: job.mode,
+      savedPath: job.savedPath,
+    };
+  }
+
+  /**
+   * Отдаёт готовый mp3-файл задачи потоком и удаляет его из uploads после отправки.
+   */
+  @Get('youtube/audio/:jobId/file')
+  @UsePipes(new ValidationPipe())
+  downloadYoutubeAudioFile(
+    @Param() params: TranscriptionApiContracts.Api.YoutubeAudioJobStatus.Request.Params,
+    @Res() res: Response,
+  ): void {
+    const job = this.youtubeAudioJobStore.get(params.jobId);
+    if (!job || job.status !== 'done' || !job.filename) {
+      throw new NotFoundException('Файл ещё не готов или задача не найдена');
+    }
+
+    const { filename, originalName } = job;
     const absPath = path.join(UPLOAD_DIR, filename);
     const { size } = statSync(absPath);
 
@@ -70,7 +137,93 @@ export class TranscriptionController {
     res.setHeader('Content-Length', size);
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${encodeURIComponent(originalName)}"`,
+      `attachment; filename="${encodeURIComponent(originalName ?? filename)}"`,
+    );
+    // Чтобы фронт (другой origin через прокси) мог прочитать имя файла.
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+
+    const cleanup = () => {
+      void unlink(absPath).catch((err: Error) => {
+        this.logger.error(`Failed to delete ${filename}: ${err.message}`);
+      });
+    };
+
+    const stream = createReadStream(absPath);
+    stream.on('error', (err) => {
+      this.logger.error(`Failed to stream ${filename}: ${err.message}`);
+      if (!res.headersSent) {
+        res.status(500).end();
+      }
+      cleanup();
+    });
+    // Удаляем файл после того, как ответ полностью отправлен клиенту.
+    res.on('finish', cleanup);
+    res.on('close', cleanup);
+
+    stream.pipe(res);
+  }
+
+  /**
+   * Заводит фоновую задачу скачивания видео с YouTube в mp4 выбранного качества
+   * и сразу отвечает jobId. Несколько задач качаются конкурентно (с лимитом),
+   * фронт опрашивает статус по jobId, а готовый файл забирает отдельной ручкой.
+   */
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  @Post('youtube/video')
+  @HttpCode(202)
+  startYoutubeVideoDownload(
+    @Body() dto: TranscriptionApiContracts.Api.DownloadYoutubeVideo.Request.Body,
+  ): TranscriptionApiContracts.Api.DownloadYoutubeVideo.Response.Data {
+    const quality = dto.quality ?? 'best';
+    const job = this.youtubeVideoJobStore.create(dto.url, quality);
+
+    // Неблокирующе: планируем загрузку (ждёт свободный слот) и сразу отвечаем.
+    void this.youtubeVideoJobStore.schedule(job.id, () =>
+      this.downloadYoutubeVideoUseCase.execute({ url: dto.url, quality }),
+    );
+
+    return { jobId: job.id };
+  }
+
+  @Get('youtube/video/:jobId')
+  @UsePipes(new ValidationPipe())
+  getYoutubeVideoJob(
+    @Param() params: TranscriptionApiContracts.Api.YoutubeVideoJobStatus.Request.Params,
+  ): TranscriptionApiContracts.Api.YoutubeVideoJobStatus.Response.Data {
+    const job = this.youtubeVideoJobStore.get(params.jobId);
+    if (!job) {
+      throw new NotFoundException('Задача не найдена');
+    }
+    return {
+      status: job.status,
+      error: job.error,
+      filename: job.originalName,
+    };
+  }
+
+  /**
+   * Отдаёт готовый mp4-файл задачи потоком и удаляет его из uploads после отправки.
+   */
+  @Get('youtube/video/:jobId/file')
+  @UsePipes(new ValidationPipe())
+  downloadYoutubeVideoFile(
+    @Param() params: TranscriptionApiContracts.Api.YoutubeVideoJobStatus.Request.Params,
+    @Res() res: Response,
+  ): void {
+    const job = this.youtubeVideoJobStore.get(params.jobId);
+    if (!job || job.status !== 'done' || !job.filename) {
+      throw new NotFoundException('Файл ещё не готов или задача не найдена');
+    }
+
+    const { filename, originalName } = job;
+    const absPath = path.join(UPLOAD_DIR, filename);
+    const { size } = statSync(absPath);
+
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Content-Length', size);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${encodeURIComponent(originalName ?? filename)}"`,
     );
     // Чтобы фронт (другой origin через прокси) мог прочитать имя файла.
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
