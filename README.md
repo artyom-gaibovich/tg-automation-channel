@@ -28,6 +28,8 @@
 
 ## Project setup
 
+Use Node.js 24.15.0 or a newer 24.x release.
+
 ```bash
 $ npm install
 ```

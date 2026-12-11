@@ -1,36 +1,32 @@
-module.exports = {
-  parser: '@typescript-eslint/parser',
-  parserOptions: {
-    project: 'tsconfig.json',
-    tsconfigRootDir: __dirname,
-    sourceType: 'module',
+const { defineConfig } = require('eslint/config');
+const tseslint = require('@typescript-eslint/eslint-plugin');
+const parser = require('@typescript-eslint/parser');
+const prettier = require('eslint-plugin-prettier/recommended');
+const globals = require('globals');
+
+module.exports = defineConfig({
+  files: ['**/*.ts'],
+  extends: [tseslint.configs['flat/recommended'], prettier],
+  languageOptions: {
+    parser,
+    parserOptions: {
+      project: './tsconfig.json',
+      tsconfigRootDir: __dirname,
+    },
+    globals: {
+      ...globals.node,
+      ...globals.jest,
+    },
   },
-  plugins: ['@typescript-eslint/eslint-plugin'],
-  extends: ['plugin:@typescript-eslint/recommended', 'plugin:prettier/recommended'],
-  root: true,
-  env: {
-    node: true,
-    jest: true,
-  },
-  ignorePatterns: ['.eslintrc.js'],
   rules: {
     '@typescript-eslint/no-namespace': 'off',
-    '@typescript-eslint/interface-name-prefix': 'off',
     '@typescript-eslint/explicit-function-return-type': 'off',
     '@typescript-eslint/explicit-module-boundary-types': 'off',
     '@typescript-eslint/no-explicit-any': 'warn',
-
     '@typescript-eslint/no-floating-promises': 'error',
     '@typescript-eslint/no-misused-promises': 'error',
     '@typescript-eslint/await-thenable': 'error',
     '@typescript-eslint/consistent-type-imports': 'error',
-
-    'no-console': ['warn', { allow: ['warn', 'error'] }],
-    'no-debugger': 'error',
-
-    /*
-     * ⚖️ Баланс строгости
-     */
     '@typescript-eslint/no-unused-vars': [
       'warn',
       {
@@ -38,12 +34,9 @@ module.exports = {
         varsIgnorePattern: '^_',
       },
     ],
-
     '@typescript-eslint/prefer-optional-chain': 'error',
-
-    /*
-     * 🚫 Potential bugs
-     */
+    'no-console': ['warn', { allow: ['warn', 'error'] }],
+    'no-debugger': 'error',
     eqeqeq: ['error', 'always'],
   },
-};
+});

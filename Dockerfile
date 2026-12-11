@@ -1,4 +1,4 @@
-FROM node:20.18-alpine AS builder
+FROM node:24-alpine AS builder
 
 RUN apk add --no-cache libc6-compat python3 make g++ openssl
 
@@ -6,13 +6,14 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 
-RUN npm ci
+RUN npm_package_config_node_gyp_nodedir=/usr/local npm ci --engine-strict
 
-COPY . .
+COPY nest-cli.json tsconfig.json tsconfig.build.json ./
+COPY src ./src
 
 RUN npm run build
 
-FROM node:20-alpine
+FROM node:24-alpine
 RUN apk add --no-cache libc6-compat python3 make g++ openssl
 
 WORKDIR /app
