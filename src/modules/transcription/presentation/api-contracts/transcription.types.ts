@@ -13,11 +13,8 @@ import {
   Min,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { TranscriptionEntity, TranscriptionListItem } from '../../domain';
-import {
-  YOUTUBE_VIDEO_QUALITIES,
-  type YoutubeVideoQuality,
-} from '../../infrastructure/youtube';
+import type { TranscriptionEntity, TranscriptionListItem } from '../../domain';
+import { YOUTUBE_VIDEO_QUALITIES, type YoutubeVideoQuality } from '../../infrastructure/youtube';
 
 export namespace TranscriptionApiContracts {
   export namespace Api {
@@ -83,7 +80,7 @@ export namespace TranscriptionApiContracts {
           @IsOptional()
           @IsArray()
           @IsString({ each: true })
-          codes?: string[];
+          codes?: string[] | null;
         }
       }
 
@@ -132,19 +129,19 @@ export namespace TranscriptionApiContracts {
         export class Body {
           @IsOptional()
           @IsString()
-          fileName?: string;
+          fileName?: string | null;
 
           @IsOptional()
           @IsString()
-          code?: string;
+          code?: string | null;
 
           @IsOptional()
           @IsString()
-          section?: string;
+          section?: string | null;
 
           @IsOptional()
           @IsNumber()
-          order?: number;
+          order?: number | null;
         }
       }
 

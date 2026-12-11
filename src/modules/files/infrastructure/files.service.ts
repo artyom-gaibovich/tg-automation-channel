@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { unlink } from 'node:fs/promises';
 import path from 'path';
-import { PrismaService } from '../../shared/persistence/prisma/prisma.service';
+import { TranscriptionRepository } from '../../transcription/application/repositories';
 import { extractVideo } from '../../transcription/infrastructure/whisper/whisper';
 
 const PATHS = {
@@ -13,7 +13,7 @@ const PATHS = {
 export class FilesService {
   private readonly logger = new Logger(FilesService.name);
 
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(private readonly transcriptions: TranscriptionRepository) {}
 
   parseWhisperText(rawText: string, language = 'ru') {
     const lines = rawText
@@ -83,7 +83,7 @@ export class FilesService {
   }: {
     originalName: string;
     filename: string;
-    code: string;
+    code?: string | null;
     seoTags: string[];
   }) {
     // Формируем абсолютный путь к файлу
@@ -105,13 +105,15 @@ export class FilesService {
 ${r1}
       `;
 
-      const created = await this.prismaService.transcribation.create({
-        data: {
-          fileName: originalName,
-          tags: seoTags,
-          content: parsed,
-          code: code,
-        },
+      if (code !== undefined && code !== null && typeof code !== 'string') {
+        throw new Error('Expected a single transcription code');
+      }
+
+      const id = await this.transcriptions.create({
+        fileName: originalName,
+        tags: seoTags,
+        content: parsed,
+        code,
       });
 
       // Удаляем файл после обработки
@@ -119,7 +121,7 @@ ${r1}
         console.error('Failed to delete file:', err);
       });
 
-      return { id: created.id, filename, result: result };
+      return { id, filename, result };
     } catch (error) {
       // Пытаемся удалить файл даже в случае ошибки
       await unlink(absPath).catch((err) => {

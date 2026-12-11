@@ -1,3 +1,7 @@
-import type { JsonValue as PrismaJsonValue } from '@prisma/client/runtime/library';
-
-export type JsonValue = PrismaJsonValue;
+export type JsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | JsonValue[]
+  | { [key: string]: JsonValue };

@@ -1,7 +1,6 @@
 import { Module, Provider } from '@nestjs/common';
 
 import {
-  CategoryRepository,
   DeleteTranscriptionUseCase,
   GetTranscriptionUseCase,
   ListTranscriptionUseCase,
@@ -10,15 +9,13 @@ import {
   DownloadYoutubeAudioUseCase,
   ResolveYoutubeEntriesUseCase,
   DownloadYoutubeVideoUseCase,
-  TranscriptionRepository,
   UpdateTranscriptionUseCase,
   YoutubeJobStore,
   YoutubeVideoJobStore,
   YoutubeAudioJobStore,
 } from './application';
 import {
-  CategoryPrismaRepository,
-  TranscriptionPrismaRepository,
+  TranscriptionPersistenceModule,
   YoutubeDownloaderService,
   UploadsCleanupService,
 } from './infrastructure';
@@ -27,6 +24,7 @@ import {
   JsonGetTranscriptionFormatter,
   TranscriptionController,
 } from './presentation';
+import { CategoryModule } from '../category/category.module';
 import { FilesModule } from '../files/files.module';
 
 const application: Provider[] = [
@@ -47,21 +45,13 @@ const infrastructure: Provider[] = [
   YoutubeDownloaderService,
   UploadsCleanupService,
   {
-    provide: CategoryRepository,
-    useClass: CategoryPrismaRepository,
-  },
-  {
-    provide: TranscriptionRepository,
-    useClass: TranscriptionPrismaRepository,
-  },
-  {
     provide: GetTranscriptionFormatter,
     useClass: JsonGetTranscriptionFormatter,
   },
 ];
 
 @Module({
-  imports: [FilesModule],
+  imports: [CategoryModule, FilesModule, TranscriptionPersistenceModule],
   providers: [...infrastructure, ...application],
   controllers: [TranscriptionController],
 })

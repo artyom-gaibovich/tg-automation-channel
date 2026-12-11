@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FilesService } from './infrastructure/files.service';
 import { FilesController } from './presentation/controllers/files.controller';
-import { CategoryModule } from '../category/category.module';
-import { PrismaModule } from '../shared/persistence/prisma/prisma.module';
+import { TranscriptionPersistenceModule } from '../transcription/infrastructure';
 import { MulterModule } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 
@@ -17,8 +16,7 @@ import { diskStorage } from 'multer';
         },
       }),
     }),
-    CategoryModule,
-    PrismaModule,
+    TranscriptionPersistenceModule,
   ],
   controllers: [FilesController],
   providers: [FilesService],

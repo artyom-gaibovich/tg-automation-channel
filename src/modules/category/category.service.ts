@@ -1,42 +1,29 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { CreateCategoryDto } from './dto/create-category.dto';
-import { UpdateCategoryDto } from './dto/update-category.dto';
-import { PrismaService } from '../shared/persistence/prisma/prisma.service';
+import { Injectable } from '@nestjs/common';
+import { CategoryRepository } from './application';
+import type { CreateCategoryDto } from './dto/create-category.dto';
+import type { UpdateCategoryDto } from './dto/update-category.dto';
 
 @Injectable()
 export class CategoryService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(private readonly categories: CategoryRepository) {}
 
-  async create(createCategoryDto: CreateCategoryDto) {
-    return this.prismaService.category.create({
-      data: createCategoryDto,
-    });
+  create(createCategoryDto: CreateCategoryDto) {
+    return this.categories.create(createCategoryDto);
   }
 
   findAll() {
-    return this.prismaService.category.findMany();
+    return this.categories.findAll();
   }
 
-  async findOne(id: string) {
-    const category = await this.prismaService.category.findUnique({
-      where: { id },
-    });
-    if (!category) {
-      throw new NotFoundException(`Category with id ${id} not found`);
-    }
-    return category;
+  findOne(id: string) {
+    return this.categories.findById(id);
   }
 
-  async update(id: string, updateCategoryDto: UpdateCategoryDto) {
-    return this.prismaService.category.update({
-      where: { id },
-      data: updateCategoryDto,
-    });
+  update(id: string, updateCategoryDto: UpdateCategoryDto) {
+    return this.categories.update(id, updateCategoryDto);
   }
 
   remove(id: string) {
-    return this.prismaService.category.delete({
-      where: { id },
-    });
+    return this.categories.delete(id);
   }
 }

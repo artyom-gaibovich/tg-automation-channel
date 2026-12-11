@@ -17,20 +17,26 @@ export interface TranscriptionPageParams {
     field: TranscriptionSortField;
     direction: 'asc' | 'desc';
   };
-  codes?: string[];
+  codes?: string[] | null;
 }
 
+export type CreateTranscription = Pick<TranscriptionEntity, 'fileName' | 'content' | 'tags'> & {
+  code?: string | null;
+};
+
+export type TranscriptionPatch = Partial<
+  Pick<TranscriptionEntity, 'fileName' | 'code' | 'section' | 'order'>
+>;
+
 export abstract class TranscriptionRepository {
+  abstract create(data: CreateTranscription): Promise<string>;
   abstract findById(id: string): Promise<TranscriptionEntity>;
   abstract findPage(
     params: TranscriptionPageParams,
   ): Promise<{ items: TranscriptionListItem[]; total: number }>;
 
   abstract findDistinctCodes(): Promise<string[]>;
-  abstract updatePartial(
-    id: string,
-    data: Partial<Omit<TranscriptionEntity, 'id'>>,
-  ): Promise<TranscriptionEntity>;
+  abstract updatePartial(id: string, data: TranscriptionPatch): Promise<TranscriptionEntity>;
 
   abstract delete(id: string): Promise<void>;
 }

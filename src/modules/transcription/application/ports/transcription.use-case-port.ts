@@ -1,9 +1,7 @@
 import type { TranscriptionEntity, TranscriptionListItem } from '../../domain';
+import type { TranscriptionPatch } from '../repositories';
 import type { JsonValue } from '../../../shared/types';
-import type {
-  YoutubeEntry,
-  YoutubeVideoQuality,
-} from '../../infrastructure/youtube';
+import type { YoutubeEntry, YoutubeVideoQuality } from '../../infrastructure/youtube';
 
 export declare namespace UseCasePort {
   namespace GetTranscription {
@@ -32,7 +30,7 @@ export declare namespace UseCasePort {
       page: number;
       size: number;
       sort?: string;
-      codes?: string[];
+      codes?: string[] | null;
     }
 
     export interface Output {
@@ -57,12 +55,7 @@ export declare namespace UseCasePort {
   namespace UpdateTranscription {
     export interface Input {
       id: string;
-      data: {
-        fileName?: string;
-        content?: JsonValue;
-        section?: string;
-        code?: string;
-      };
+      data: TranscriptionPatch;
     }
 
     export type Output = TranscriptionEntity;

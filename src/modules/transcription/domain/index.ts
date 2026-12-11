@@ -1,3 +1,1 @@
-export { CategoryEntity } from './entities/category.entity';
-export { TranscriptionEntity } from './entities/transcription.entity';
-export type { TranscriptionListItem } from './entities/transcription.entity';
+export type { TranscriptionEntity, TranscriptionListItem } from './entities/transcription.entity';

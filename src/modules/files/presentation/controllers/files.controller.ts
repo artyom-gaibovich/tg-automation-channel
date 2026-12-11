@@ -49,7 +49,10 @@ export class FilesController {
       }),
     }),
   )
-  async uploadFile(@UploadedFile() file: Express.Multer.File, @Body('code') code: string) {
+  async uploadFile(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('code') code: FilesApiContracts.Api.UploadSingle.Request.Body['code'],
+  ): Promise<FilesApiContracts.Api.UploadSingle.Response.Data> {
     return await this.filesService.translate({
       originalName: file.originalname,
       filename: file.filename,
@@ -80,12 +83,8 @@ export class FilesController {
   async uploadMultiple(
     @UploadedFiles() files: Express.Multer.File[],
     @Body() body: FilesApiContracts.Api.UploadMultiple.Request.Body,
-  ) {
-    const results: Array<{
-      file: string;
-      transcriptionId: string;
-      result: { id: string; filename: string; result: string };
-    }> = [];
+  ): Promise<FilesApiContracts.Api.UploadMultiple.Response.Data> {
+    const results: FilesApiContracts.Api.UploadMultiple.Response.TranslatedItem[] = [];
 
     for (const file of files) {
       const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8');

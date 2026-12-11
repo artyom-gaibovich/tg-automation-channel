@@ -1,4 +1,4 @@
-export { CategoryPrismaRepository, TranscriptionPrismaRepository } from './prisma';
+export { TranscriptionPersistenceModule } from './postgres/transcription-persistence.module';
 export {
   YoutubeDownloaderService,
   UploadsCleanupService,

@@ -1,4 +1,5 @@
-import { CategoryRepository, TranscriptionRepository } from '../repositories';
+import { CategoryRepository } from '../../../category/application';
+import { TranscriptionRepository } from '../repositories';
 import { UseCasePort } from '../../presentation';
 import { Injectable } from '@nestjs/common';
 
