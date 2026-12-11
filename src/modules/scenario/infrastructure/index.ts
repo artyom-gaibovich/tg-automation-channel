@@ -1,1 +1,0 @@
-export { ScenarioPrismaRepository } from './prisma';
